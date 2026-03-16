@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Tic Tac Toe Online</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    background:
+      radial-gradient(circle at top left, rgba(99, 102, 241, 0.95), transparent 30%),
+      radial-gradient(circle at top right, rgba(236, 72, 153, 0.65), transparent 28%),
+      radial-gradient(circle at bottom, rgba(34, 197, 94, 0.35), transparent 35%),
+      linear-gradient(135deg, #0f172a, #1e1b4b, #111827);
+    padding: 20px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 980px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    backdrop-filter: blur(16px);
+    border-radius: 28px;
+    padding: 24px;
+  }
+
+  .logo {
+    width: 110px;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,0.35)) drop-shadow(0 0 20px rgba(236,72,153,0.35)) drop-shadow(0 0 28px rgba(99,102,241,0.35));
+    animation: logoIntro 1.1s ease-out forwards, logoFloat 3.2s ease-in-out 1.1s infinite;
+    opacity: 0;
+    transform: translateY(-18px) scale(0.88) rotate(-6deg);
+  }
+
+  h1 {
+    margin: 8px 0 14px;
+    font-size: 34px;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+
+  .pill, input, button, select {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.10);
+    color: white;
+    padding: 10px 14px;
+    font-size: 14px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+  }
+
+  input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.55); }
+  input, select { min-width: 140px; }
+  select option { color: black; }
+
+  button {
+    cursor: pointer;
+    background: linear-gradient(135deg, #ec4899, #8b5cf6);
+    border: none;
+    font-weight: bold;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  button:hover { transform: translateY(-1px) scale(1.02); opacity: 0.96; }
+  button.secondary { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.14); }
+  button.success { background: linear-gradient(135deg, #14b8a6, #2563eb); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .left-panel, .right-panel, .info-box {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 24px;
+    padding: 18px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.20);
+  }
+
+  .status {
+    margin: 8px 0 16px;
+    font-size: 20px;
+    font-weight: bold;
+  }
+
+  .board-wrap {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 14px;
+    border-radius: 28px;
+    background: rgba(255,255,255,0.08);
+    box-shadow: 0 20px 45px rgba(0,0,0,0.28);
+  }
+
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 120px);
+    gap: 12px;
+    justify-content: center;
+    perspective: 900px;
+  }
+
+  .cell {
+    width: 120px;
+    height: 120px;
+    background: linear-gradient(145deg, #ffffff, #d4d4d4);
+    border-radius: 22px;
+    font-size: 60px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #111;
+    box-shadow: 0 12px 25px rgba(0,0,0,0.28), inset 0 3px 8px rgba(255,255,255,0.72);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cell::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.55), rgba(255,255,255,0.0));
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .cell:hover {
+      transform: scale(1.05) rotateX(8deg);
+      box-shadow: 0 16px 28px rgba(0,0,0,0.30), inset 0 3px 8px rgba(255,255,255,0.72);
+    }
+  }
+
+  .cell.x { color: #a21caf; text-shadow: 0 3px 12px rgba(162, 28, 175, 0.28); }
+  .cell.o { color: #0369a1; text-shadow: 0 3px 12px rgba(3, 105, 161, 0.28); }
+  .cell.pop { animation: popIn 0.22s ease; }
+  .cell.win { background: linear-gradient(145deg, #fde68a, #f9a8d4); }
+
+  @keyframes popIn {
+    0% { transform: scale(0.55); }
+    70% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  .winning-line {
+    position: absolute;
+    background: linear-gradient(90deg, #fde047, #f9a8d4, #67e8f9);
+    border-radius: 999px;
+    box-shadow: 0 0 20px rgba(253, 224, 71, 0.8);
+    z-index: 5;
+    opacity: 0;
+    transform-origin: left center;
+  }
+
+  .winning-line.show { animation: drawLine 0.45s ease forwards; }
+
+  @keyframes drawLine {
+    from { opacity: 1; transform: scaleX(0); }
+    to { opacity: 1; transform: scaleX(1); }
+  }
+
+  .scoreboard {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .score-card {
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.18);
+  }
+
+  .score-card.x { background: linear-gradient(135deg, rgba(236,72,153,0.30), rgba(147,51,234,0.25)); }
+  .score-card.draw { background: linear-gradient(135deg, rgba(251,191,36,0.30), rgba(249,115,22,0.22)); }
+  .score-card.o { background: linear-gradient(135deg, rgba(34,197,94,0.28), rgba(37,99,235,0.25)); }
+
+  .score-label { font-size: 14px; opacity: 0.85; }
+  .score-value { font-size: 30px; font-weight: bold; margin-top: 6px; }
+
+  .controls, .online-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .small-note {
+    font-size: 12px;
+    opacity: 0.74;
+    line-height: 1.5;
+    margin-top: 12px;
+  }
+
+  .room-code {
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #fde68a;
+  }
+
+  .footer {
+    margin-top: 18px;
+    font-size: 14px;
+    opacity: 0.82;
+  }
+
+  .history {
+    text-align: left;
+    max-height: 280px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-item {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .config-box {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.06);
+    text-align: left;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.08);
+    color: white;
+    padding: 10px;
+    resize: vertical;
+    margin-top: 8px;
+  }
+
+  .sound-status {
+    margin-top: 10px;
+    font-size: 12px;
+    opacity: 0.8;
+  }
+
+  @keyframes logoIntro {
+    0% {
+      opacity: 0;
+      transform: translateY(-18px) scale(0.88) rotate(-6deg);
+      filter: drop-shadow(0 0 0 rgba(255,255,255,0)) drop-shadow(0 0 0 rgba(236,72,153,0));
+    }
+    65% {
+      opacity: 1;
+      transform: translateY(4px) scale(1.08) rotate(2deg);
+      filter: drop-shadow(0 0 14px rgba(255,255,255,0.45)) drop-shadow(0 0 26px rgba(236,72,153,0.45)) drop-shadow(0 0 34px rgba(99,102,241,0.35));
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1) rotate(0deg);
+      filter: drop-shadow(0 0 10px rgba(255,255,255,0.35)) drop-shadow(0 0 20px rgba(236,72,153,0.35)) drop-shadow(0 0 28px rgba(99,102,241,0.35));
+    }
+  }
+
+  @keyframes logoFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-4px) scale(1.02); }
+  }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 700px) {
+    body {
+      padding: 10px;
+      align-items: flex-start;
+    }
+
+    .container {
+      padding: 16px 12px 18px;
+      border-radius: 22px;
+      margin-top: 8px;
+    }
+
+    .topbar { gap: 10px; }
+
+    .pill, input, button, select {
+      width: 100%;
+      min-width: 0;
+      font-size: 15px;
+      padding: 12px 14px;
+    }
+
+    .controls button,
+    .online-controls button,
+    .online-controls input,
+    .online-controls select {
+      width: 100%;
+    }
+
+    .board {
+      grid-template-columns: repeat(3, minmax(88px, 1fr));
+      gap: 10px;
+      width: min(100%, 320px);
+    }
+
+    .cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      height: auto;
+      font-size: 46px;
+      border-radius: 18px;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .board-wrap {
+      width: 100%;
+      padding: 10px;
+    }
+
+    h1 {
+      font-size: 28px;
+      line-height: 1.15;
+    }
+
+    .scoreboard { grid-template-columns: 1fr; }
+
+    .status {
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .left-panel, .right-panel, .info-box {
+      padding: 14px;
+      border-radius: 18px;
+    }
+
+    textarea {
+      min-height: 140px;
+      font-size: 14px;
+    }
+
+    .history { max-height: 220px; }
+  }
+
+  @media (max-width: 400px) {
+    .board {
+      width: min(100%, 270px);
+      gap: 8px;
+    }
+
+    .cell {
+      font-size: 40px;
+      border-radius: 16px;
+    }
+
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <img src="logo.png" class="logo" alt="logo" />
+    <h1>3D Tic Tac Toe Online</h1>
+
+    <div class="topbar">
+      <select id="offlineModeSelect">
+        <option value="human">Offline: 2 Players</option>
+        <option value="computer">Offline: vs Computer</option>
+      </select>
+      <input id="playerXName" placeholder="Player X name" value="Player X" />
+      <input id="playerOName" placeholder="Player O name" value="Player O" />
+      <div class="pill">Room: <span class="room-code" id="roomCodeText">LOCAL</span></div>
+      <div class="pill" id="modeText">Mode: Local</div>
+    </div>
+
+    <div class="layout">
+      <div class="left-panel">
+        <div class="scoreboard">
+          <div class="score-card x">
+            <div class="score-label" id="scoreLabelX">Player X</div>
+            <div class="score-value" id="scoreX">0</div>
+          </div>
+          <div class="score-card draw">
+            <div class="score-label">Draws</div>
+            <div class="score-value" id="scoreDraw">0</div>
+          </div>
+          <div class="score-card o">
+            <div class="score-label" id="scoreLabelO">Player O</div>
+            <div class="score-value" id="scoreO">0</div>
+          </div>
+        </div>
+
+        <div class="status" id="status">Player X Turn</div>
+
+        <div class="board-wrap">
+          <div class="winning-line" id="winningLine"></div>
+          <div class="board" id="board"></div>
+        </div>
+
+        <div class="controls">
+          <button onclick="resetRound()">New Round</button>
+          <button class="secondary" onclick="resetMatch()">Reset Match</button>
+          <button class="secondary" onclick="toggleSound()" id="soundBtn">Sound On</button>
+          <button class="secondary" onclick="testSound()">Test Sound</button>
+          <button class="secondary" onclick="copyRoomCode()">Copy Room</button>
+        </div>
+
+        <div class="sound-status" id="soundStatus">On phone, tap Sound On or Test Sound once to activate browser audio.</div>
+
+        <div class="online-controls">
+          <button class="success" onclick="startOnlineMode()">Enable Online Mode</button>
+          <input id="roomInput" placeholder="Enter room code" />
+          <button class="success" onclick="joinRoom()">Join Room</button>
+        </div>
+
+        <div class="small-note">
+          Local mode works instantly. You can now choose <b>Offline: vs Computer</b> to play against the app. On phones, this layout is touch-friendly and stacked for smaller screens. For real online play with friends, click <b>Enable Online Mode</b>, paste your Firebase config below, create a room, then share the room code with your friend.
+        </div>
+
+        <div class="config-box">
+          <div><b>Firebase config JSON</b></div>
+          <textarea id="firebaseConfig" placeholder='Paste Firebase config here, for example: {"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+        </div>
+      </div>
+
+      <div class="right-panel">
+        <h3 style="margin-top:0;">Move History</h3>
+        <div class="history" id="history"></div>
+
+        <div class="info-box" style="margin-top:16px; text-align:left;">
+          <h3 style="margin-top:0;">Online Setup</h3>
+          <div class="small-note" style="font-size:13px; opacity:0.9;">
+            1. Create a free Firebase project.<br>
+            2. Enable Realtime Database.<br>
+            3. Paste your Firebase config JSON above.<br>
+            4. Click Enable Online Mode.<br>
+            5. Share the room code with your friend.<br><br>
+            Without Firebase config, the game still works in local mode.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Created by Sajjad Zaheer using ChatGPT</div>
+  </div>
+
+<script type="module">
+  let firebaseReady = false;
+  let db = null;
+  let app = null;
+  let currentRoom = "LOCAL";
+  let onlineMode = false;
+  let unsubscribeRoom = null;
+  let myAssignedMark = "X";
+
+  const boardElement = document.getElementById("board");
+  const statusText = document.getElementById("status");
+  const historyEl = document.getElementById("history");
+  const scoreXEl = document.getElementById("scoreX");
+  const scoreOEl = document.getElementById("scoreO");
+  const scoreDrawEl = document.getElementById("scoreDraw");
+  const scoreLabelX = document.getElementById("scoreLabelX");
+  const scoreLabelO = document.getElementById("scoreLabelO");
+  const playerXNameInput = document.getElementById("playerXName");
+  const playerONameInput = document.getElementById("playerOName");
+  const roomCodeText = document.getElementById("roomCodeText");
+  const roomInput = document.getElementById("roomInput");
+  const modeText = document.getElementById("modeText");
+  const soundBtn = document.getElementById("soundBtn");
+  const soundStatus = document.getElementById("soundStatus");
+  const winningLine = document.getElementById("winningLine");
+  const firebaseConfigBox = document.getElementById("firebaseConfig");
+  const offlineModeSelect = document.getElementById("offlineModeSelect");
+
+  let board = ["", "", "", "", "", "", "", "", ""];
+  let currentPlayer = "X";
+  let gameActive = true;
+  let soundOn = true;
+  let scores = { X: 0, O: 0, draw: 0 };
+  let moveHistory = [];
+  let audioCtx = null;
+  let offlineMode = "human";
+
+  const winPatterns = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const lineStyles = {
+    0: { width: "calc(100% - 28px)", height: "8px", left: "14px", top: "16.66%", transform: "translateY(-50%) scaleX(0)", transformOrigin: "left center" },
+    1: { width: "calc(100% - 28px)", height: "8px", left: "14px", top: "50%", transform: "translateY(-50%) scaleX(0)", transformOrigin: "left center" },
+    2: { width: "calc(100% - 28px)", height: "8px", left: "14px", top: "83.33%", transform: "translateY(-50%) scaleX(0)", transformOrigin: "left center" },
+    3: { width: "8px", height: "calc(100% - 28px)", left: "16.66%", top: "14px", transform: "translateX(-50%) scaleY(0)", transformOrigin: "center top" },
+    4: { width: "8px", height: "calc(100% - 28px)", left: "50%", top: "14px", transform: "translateX(-50%) scaleY(0)", transformOrigin: "center top" },
+    5: { width: "8px", height: "calc(100% - 28px)", left: "83.33%", top: "14px", transform: "translateX(-50%) scaleY(0)", transformOrigin: "center top" },
+    6: { width: "140%", height: "8px", left: "-20%", top: "50%", transform: "translateY(-50%) rotate(45deg) scaleX(0)", transformOrigin: "center center" },
+    7: { width: "140%", height: "8px", left: "-20%", top: "50%", transform: "translateY(-50%) rotate(-45deg) scaleX(0)", transformOrigin: "center center" }
+  };
+
+  function getPlayerName(mark) {
+    if (!onlineMode && offlineMode === "computer" && mark === "O") return "Computer";
+    return mark === "X" ? (playerXNameInput.value || "Player X") : (playerONameInput.value || "Player O");
+  }
+
+  function syncScoreLabels() {
+    scoreLabelX.textContent = playerXNameInput.value || "Player X";
+    scoreLabelO.textContent = (!onlineMode && offlineMode === "computer") ? "Computer" : (playerONameInput.value || "Player O");
+  }
+
+  async function handleNameUpdate() {
+    syncScoreLabels();
+    await pushStateOnline();
+  }
+
+  playerXNameInput.addEventListener("input", handleNameUpdate);
+  playerONameInput.addEventListener("input", handleNameUpdate);
+
+  offlineModeSelect.addEventListener("change", () => {
+    if (onlineMode) return;
+    offlineMode = offlineModeSelect.value;
+    if (offlineMode === "computer") {
+      playerONameInput.value = "Computer";
+      playerONameInput.disabled = true;
+    } else {
+      if (playerONameInput.value === "Computer") playerONameInput.value = "Player O";
+      playerONameInput.disabled = false;
+    }
+    syncScoreLabels();
+    window.resetMatch();
+  });
+
+  syncScoreLabels();
+
+  function updateScoreboard() {
+    scoreXEl.textContent = scores.X;
+    scoreOEl.textContent = scores.O;
+    scoreDrawEl.textContent = scores.draw;
+  }
+
+  function renderHistory() {
+    if (!moveHistory.length) {
+      historyEl.innerHTML = '<div class="history-item">No moves yet.</div>';
+      return;
+    }
+    historyEl.innerHTML = moveHistory.map(item => `
+      <div class="history-item">
+        <b>${item.player}</b> played ${item.mark} in cell ${item.cell + 1}<br>
+        <span style="opacity:.75;">${item.time}</span>
+      </div>
+    `).join("");
+  }
+
+  function ensureAudio() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      soundStatus.textContent = "Your browser does not support Web Audio.";
+      return null;
+    }
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().then(() => {
+        soundStatus.textContent = "Audio is active.";
+      }).catch(() => {
+        soundStatus.textContent = "Click Test Sound again to activate audio.";
+      });
+    } else {
+      soundStatus.textContent = "Audio is active.";
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration = 0.15, type = "sine", delay = 0, volume = 0.18) {
+    if (!soundOn) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const now = ctx.currentTime + delay;
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playMoveSound() {
+    playTone(600, 0.12, "triangle", 0, 0.22);
+    playTone(760, 0.12, "triangle", 0.05, 0.18);
+  }
+
+  function playWinSound() {
+    playTone(523.25, 0.14, "sine", 0, 0.24);
+    playTone(659.25, 0.14, "sine", 0.12, 0.24);
+    playTone(783.99, 0.22, "sine", 0.24, 0.24);
+  }
+
+  function playDrawSound() {
+    playTone(390, 0.12, "square", 0, 0.18);
+    playTone(330, 0.16, "square", 0.10, 0.18);
+  }
+
+  window.toggleSound = function () {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "Sound On" : "Sound Off";
+    if (soundOn) {
+      ensureAudio();
+      playTone(700, 0.10, "sine", 0, 0.18);
+      soundStatus.textContent = "Sound turned on.";
+    } else {
+      soundStatus.textContent = "Sound turned off.";
+    }
+  };
+
+  window.testSound = function () {
+    ensureAudio();
+    playMoveSound();
+    soundStatus.textContent = "Test sound played.";
+  };
+
+  document.addEventListener("click", () => {
+    ensureAudio();
+  }, { once: true });
+
+  function drawWinningLine(patternIndex) {
+    const styleConfig = lineStyles[patternIndex];
+    if (!styleConfig) return;
+    winningLine.classList.remove("show");
+    Object.assign(winningLine.style, styleConfig);
+    void winningLine.offsetWidth;
+    winningLine.classList.add("show");
+  }
+
+  function clearWinningLine() {
+    winningLine.classList.remove("show");
+    winningLine.style.width = "0";
+    winningLine.style.height = "0";
+    winningLine.style.opacity = "0";
+  }
+
+  function createBoard(winLine = []) {
+    boardElement.innerHTML = "";
+    board.forEach((cell, index) => {
+      const div = document.createElement("div");
+      div.classList.add("cell");
+      if (cell === "X") div.classList.add("x");
+      if (cell === "O") div.classList.add("o");
+      if (cell) div.classList.add("pop");
+      if (winLine.includes(index)) div.classList.add("win");
+      div.innerText = cell;
+      div.addEventListener("click", () => handleMove(index));
+      boardElement.appendChild(div);
+    });
+  }
+
+  function getWinner() {
+    for (let i = 0; i < winPatterns.length; i++) {
+      const pattern = winPatterns[i];
+      const [a, b, c] = pattern;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return { winner: board[a], line: pattern, patternIndex: i };
+      }
+    }
+    return null;
+  }
+
+  function getAvailableMoves() {
+    return board.map((cell, index) => cell === "" ? index : null).filter(index => index !== null);
+  }
+
+  function chooseComputerMove() {
+    const available = getAvailableMoves();
+    if (!available.length) return null;
+
+    for (const pattern of winPatterns) {
+      const [a, b, c] = pattern;
+      const line = [board[a], board[b], board[c]];
+      if (line.filter(v => v === "O").length === 2 && line.includes("")) return [a, b, c][line.indexOf("")];
+    }
+
+    for (const pattern of winPatterns) {
+      const [a, b, c] = pattern;
+      const line = [board[a], board[b], board[c]];
+      if (line.filter(v => v === "X").length === 2 && line.includes("")) return [a, b, c][line.indexOf("")];
+    }
+
+    if (board[4] === "") return 4;
+
+    const corners = [0, 2, 6, 8].filter(i => board[i] === "");
+    if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  function isComputerTurn() {
+    return !onlineMode && offlineMode === "computer" && currentPlayer === "O" && gameActive;
+  }
+
+  function updateTurnStatus() {
+    if (isComputerTurn()) {
+      statusText.textContent = "Computer Turn";
+    } else {
+      statusText.textContent = getPlayerName(currentPlayer) + " Turn";
+    }
+  }
+
+  async function pushStateOnline() {
+    if (!onlineMode || !firebaseReady || !db || currentRoom === "LOCAL") return;
+    const { ref, set } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+    await set(ref(db, `rooms/${currentRoom}`), {
+      board,
+      currentPlayer,
+      gameActive,
+      scores,
+      moveHistory,
+      playerXName: playerXNameInput.value || "Player X",
+      playerOName: playerONameInput.value || "Player O"
+    });
+  }
+
+  async function maybePlayComputer() {
+    if (!isComputerTurn()) return;
+    createBoard();
+    const move = chooseComputerMove();
+    if (move === null) return;
+    setTimeout(() => handleMove(move, true), 450);
+  }
+
+  async function handleMove(index, fromComputer = false) {
+    if (board[index] !== "" || !gameActive) return;
+
+    if (onlineMode && currentRoom !== "LOCAL" && myAssignedMark !== currentPlayer) {
+      alert("It is not your turn.");
+      return;
+    }
+
+    if (!fromComputer && isComputerTurn()) return;
+
+    board[index] = currentPlayer;
+    moveHistory.unshift({
+      player: getPlayerName(currentPlayer),
+      mark: currentPlayer,
+      cell: index,
+      time: new Date().toLocaleTimeString()
+    });
+
+    playMoveSound();
+
+    const winnerData = getWinner();
+
+    if (winnerData) {
+      gameActive = false;
+      scores[winnerData.winner] += 1;
+      statusText.textContent = getPlayerName(winnerData.winner) + " Wins!";
+      createBoard(winnerData.line);
+      drawWinningLine(winnerData.patternIndex);
+      playWinSound();
+      renderHistory();
+      updateScoreboard();
+      await pushStateOnline();
+      return;
+    }
+
+    if (!board.includes("")) {
+      gameActive = false;
+      scores.draw += 1;
+      statusText.textContent = "Draw Game";
+      clearWinningLine();
+      createBoard();
+      playDrawSound();
+      renderHistory();
+      updateScoreboard();
+      await pushStateOnline();
+      return;
+    }
+
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+    clearWinningLine();
+    createBoard();
+    renderHistory();
+    updateScoreboard();
+    updateTurnStatus();
+    await pushStateOnline();
+    await maybePlayComputer();
+  }
+
+  window.resetRound = async function () {
+    board = ["", "", "", "", "", "", "", "", ""];
+    currentPlayer = "X";
+    gameActive = true;
+    moveHistory = [];
+    clearWinningLine();
+    createBoard();
+    renderHistory();
+    updateTurnStatus();
+    await pushStateOnline();
+  };
+
+  window.resetMatch = async function () {
+    board = ["", "", "", "", "", "", "", "", ""];
+    currentPlayer = "X";
+    gameActive = true;
+    scores = { X: 0, O: 0, draw: 0 };
+    moveHistory = [];
+    clearWinningLine();
+    updateScoreboard();
+    renderHistory();
+    createBoard();
+    updateTurnStatus();
+    await pushStateOnline();
+  };
+
+  function generateRoomCode() {
+    return Math.random().toString(36).slice(2, 8).toUpperCase();
+  }
+
+  window.copyRoomCode = async function () {
+    try {
+      await navigator.clipboard.writeText(currentRoom);
+      alert("Room code copied: " + currentRoom);
+    } catch {
+      alert("Could not copy room code.");
+    }
+  };
+
+  async function initFirebase() {
+    if (firebaseReady) return true;
+
+    const text = firebaseConfigBox.value.trim();
+    if (!text) {
+      alert("Please paste your Firebase config JSON first.");
+      return false;
+    }
+
+    try {
+      const config = JSON.parse(text);
+      const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getDatabase } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+      app = getApps().length ? getApps()[0] : initializeApp(config);
+      db = getDatabase(app);
+      firebaseReady = true;
+      return true;
+    } catch (error) {
+      alert("Firebase config is invalid. Please check it.");
+      console.error(error);
+      return false;
+    }
+  }
+
+  window.startOnlineMode = async function () {
+    const ok = await initFirebase();
+    if (!ok) return;
+
+    onlineMode = true;
+    offlineModeSelect.disabled = true;
+    playerONameInput.disabled = false;
+    modeText.textContent = "Mode: Online";
+    currentRoom = generateRoomCode();
+    roomCodeText.textContent = currentRoom;
+    myAssignedMark = "X";
+    await pushStateOnline();
+    await subscribeToRoom(currentRoom);
+    alert("Online room created. Share this room code: " + currentRoom);
+  };
+
+  window.joinRoom = async function () {
+    const ok = await initFirebase();
+    if (!ok) return;
+
+    const room = roomInput.value.trim().toUpperCase();
+    if (!room) {
+      alert("Enter a room code first.");
+      return;
+    }
+
+    onlineMode = true;
+    offlineModeSelect.disabled = true;
+    playerONameInput.disabled = false;
+    modeText.textContent = "Mode: Online";
+    currentRoom = room;
+    roomCodeText.textContent = currentRoom;
+    myAssignedMark = "O";
+    await subscribeToRoom(currentRoom);
+    alert("Joined room " + currentRoom + " as O.");
+  };
+
+  async function subscribeToRoom(room) {
+    if (!firebaseReady || !db) return;
+    const { ref, onValue, off, update, get } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+
+    if (unsubscribeRoom) unsubscribeRoom();
+
+    const roomRef = ref(db, `rooms/${room}`);
+    const snapshot = await get(roomRef);
+    if (!snapshot.exists()) {
+      await update(roomRef, {
+        board,
+        currentPlayer,
+        gameActive,
+        scores,
+        moveHistory,
+        playerXName: playerXNameInput.value || "Player X",
+        playerOName: playerONameInput.value || "Player O"
+      });
+    }
+
+    const callback = (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      board = data.board || ["", "", "", "", "", "", "", "", ""];
+      currentPlayer = data.currentPlayer || "X";
+      gameActive = data.gameActive !== undefined ? data.gameActive : true;
+      scores = data.scores || { X: 0, O: 0, draw: 0 };
+      moveHistory = data.moveHistory || [];
+      playerXNameInput.value = data.playerXName || playerXNameInput.value || "Player X";
+      playerONameInput.value = data.playerOName || playerONameInput.value || "Player O";
+      syncScoreLabels();
+      updateScoreboard();
+      renderHistory();
+
+      const winnerData = getWinner();
+      if (winnerData) {
+        statusText.textContent = getPlayerName(winnerData.winner) + " Wins!";
+        createBoard(winnerData.line);
+        drawWinningLine(winnerData.patternIndex);
+      } else if (!board.includes("")) {
+        statusText.textContent = "Draw Game";
+        clearWinningLine();
+        createBoard();
+      } else {
+        clearWinningLine();
+        createBoard();
+        updateTurnStatus();
+      }
+    };
+
+    onValue(roomRef, callback);
+    unsubscribeRoom = () => off(roomRef, "value", callback);
+  }
+
+  updateScoreboard();
+  renderHistory();
+  createBoard();
+  updateTurnStatus();
+</script>
+</body>
+</html>
